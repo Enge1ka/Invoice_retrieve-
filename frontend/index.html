@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Retrieval</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h1 { color: #333; }
+        form { margin-bottom: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        select, input[type="text"] { width: 300px; padding: 8px; margin-bottom: 10px; }
+        button { padding: 10px 15px; background-color: #007BFF; color: white; border: none; cursor: pointer; border-radius: 3px; }
+        button:hover { background-color: #0056b3; }
+        #result, #error { margin-top: 20px; }
+        #error { color: red; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; width: 200px; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 15px; text-decoration: none; color: #007BFF; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="index.html">Invoice Retrieval</a>
+        <a href="companies.html">Company Management</a>
+    </nav>
+
+    <h1>Retrieve Invoice Data</h1>
+
+    <form id="invoiceForm">
+        <label for="companySelect">Select a Company:</label><br>
+        <select id="companySelect" required>
+            <option value="">Loading companies...</option>
+        </select><br><br>
+
+        <label for="cisInvcNo">Enter Invoice Number (cisInvcNo):</label><br>
+        <input type="text" id="cisInvcNo" required><br><br>
+
+        <button type="submit">Retrieve Invoice</button>
+    </form>
+
+    <div id="loading" style="display:none;">Retrieving invoice...</div>
+    <div id="error"></div>
+    <div id="result"></div>
+
+    <script>
+        const apiUrl = 'http://localhost:3001';
+        const companySelect = document.getElementById('companySelect');
+        const invoiceForm = document.getElementById('invoiceForm');
+        const resultDiv = document.getElementById('result');
+        const errorDiv = document.getElementById('error');
+        const loadingDiv = document.getElementById('loading');
+
+        // --- Populate Company Dropdown ---
+        const populateCompanies = async () => {
+            try {
+                const response = await fetch(`${apiUrl}/companies`);
+                if (!response.ok) throw new Error('Failed to fetch companies.');
+
+                const companies = await response.json();
+                companySelect.innerHTML = '<option value="">-- Please select a company --</option>'; // Clear loading message
+                companies.forEach(company => {
+                    const option = document.createElement('option');
+                    option.value = company.idCompany;
+                    option.textContent = company.companyName;
+                    companySelect.appendChild(option);
+                });
+            } catch (error) {
+                console.error(error);
+                companySelect.innerHTML = '<option value="">Could not load companies</option>';
+                errorDiv.textContent = 'Failed to load companies. Is the backend server running?';
+            }
+        };
+
+        // --- Handle Form Submission ---
+        invoiceForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            resultDiv.innerHTML = '';
+            errorDiv.textContent = '';
+            loadingDiv.style.display = 'block';
+
+            const companyId = companySelect.value;
+            const cisInvcNo = document.getElementById('cisInvcNo').value;
+
+            if (!companyId) {
+                errorDiv.textContent = 'Please select a company.';
+                loadingDiv.style.display = 'none';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${apiUrl}/invoice`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ companyId, cisInvcNo })
+                });
+
+                const data = await response.json();
+                loadingDiv.style.display = 'none';
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'An unknown error occurred.');
+                }
+
+                displayResult(data);
+
+            } catch (error) {
+                loadingDiv.style.display = 'none';
+                errorDiv.textContent = `Error: ${error.message}`;
+                console.error('Invoice retrieval error:', error);
+            }
+        });
+
+        // --- Display Result ---
+        const displayResult = (data) => {
+            const table = `
+                <h2>Invoice Details</h2>
+                <table>
+                    <tbody>
+                        <tr><th>Result Code</th><td>${data.resultCd || ''}</td></tr>
+                        <tr><th>Result Message</th><td>${data.resultMsg || ''}</td></tr>
+                        <tr><th>Result Date</th><td>${data.resultDt || ''}</td></tr>
+                        <tr><th>Receipt Number</th><td>${data.rcptNo || ''}</td></tr>
+                        <tr><th>Internal Data</th><td>${data.intrlData || ''}</td></tr>
+                        <tr><th>Receipt Signature</th><td>${data.rcptSign || ''}</td></tr>
+                        <tr><th>VSDC Receipt Date</th><td>${data.vsdcRcptPbctDate || ''}</td></tr>
+                        <tr><th>SDC ID</th><td>${data.sdcId || ''}</td></tr>
+                        <tr><th>MRC No</th><td>${data.mrcNo || ''}</td></tr>
+                        <tr><th>QR Code URL</th><td><a href="${data.qrCodeUrl}" target="_blank">${data.qrCodeUrl || ''}</a></td></tr>
+                    </tbody>
+                </table>
+            `;
+            resultDiv.innerHTML = table;
+        };
+
+        // --- Initial Load ---
+        document.addEventListener('DOMContentLoaded', populateCompanies);
+    </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Company Management</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h1, h2 { color: #333; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        form { margin-bottom: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        input[type="text"], input[type="url"] { width: 95%; padding: 8px; margin-bottom: 10px; }
+        button { padding: 10px 15px; background-color: #007BFF; color: white; border: none; cursor: pointer; border-radius: 3px; }
+        button:hover { background-color: #0056b3; }
+        .delete-btn { background-color: #DC3545; }
+        .delete-btn:hover { background-color: #c82333; }
+        .edit-btn { background-color: #ffc107; }
+        .edit-btn:hover { background-color: #e0a800; }
+        nav { margin-bottom: 20px; }
+        nav a { margin-right: 15px; text-decoration: none; color: #007BFF; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="index.html">Invoice Retrieval</a>
+        <a href="/companies.html">Company Management</a>
+    </nav>
+
+    <h1>Company Management</h1>
+
+    <h2>Add/Edit Company</h2>
+    <form id="companyForm">
+        <input type="hidden" id="companyId">
+        <input type="text" id="companyName" placeholder="Company Name" required><br>
+        <input type="url" id="apiUrl" placeholder="API URL" required><br>
+        <input type="text" id="tpin" placeholder="TPIN" required><br>
+        <input type="text" id="bhfId" placeholder="BHF ID" required><br>
+        <input type="text" id="invcSdcId" placeholder="Invoice SDC ID" required><br>
+        <button type="submit" id="saveButton">Save Company</button>
+        <button type="button" id="newButton">New Company</button>
+    </form>
+
+    <h2>Existing Companies</h2>
+    <table id="companiesTable">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>API URL</th>
+                <th>TPIN</th>
+                <th>BHF ID</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Company rows will be inserted here -->
+        </tbody>
+    </table>
+
+    <script>
+        const apiUrl = 'http://localhost:3001'; // Assuming backend runs on this port
+        const companyForm = document.getElementById('companyForm');
+        const companiesTableBody = document.querySelector('#companiesTable tbody');
+        const companyIdField = document.getElementById('companyId');
+
+        // --- Fetch and Display Companies ---
+        const getCompanies = async () => {
+            try {
+                const response = await fetch(`${apiUrl}/companies`);
+                const companies = await response.json();
+
+                companiesTableBody.innerHTML = ''; // Clear existing rows
+                companies.forEach(company => {
+                    const row = `
+                        <tr>
+                            <td>${company.companyName}</td>
+                            <td>${company.apiUrl}</td>
+                            <td>${company.tpin}</td>
+                            <td>${company.bhfId}</td>
+                            <td>
+                                <button class="edit-btn" onclick="editCompany(${company.idCompany})">Edit</button>
+                                <button class="delete-btn" onclick="deleteCompany(${company.idCompany})">Delete</button>
+                            </td>
+                        </tr>
+                    `;
+                    companiesTableBody.innerHTML += row;
+                });
+            } catch (error) {
+                console.error('Error fetching companies:', error);
+                alert('Could not fetch companies. Is the backend server running?');
+            }
+        };
+
+        // --- Populate form for editing ---
+        const editCompany = async (id) => {
+            try {
+                const response = await fetch(`${apiUrl}/companies`);
+                const companies = await response.json();
+                const company = companies.find(c => c.idCompany === id);
+
+                if(company) {
+                    companyIdField.value = company.idCompany;
+                    document.getElementById('companyName').value = company.companyName;
+                    document.getElementById('apiUrl').value = company.apiUrl;
+                    document.getElementById('tpin').value = company.tpin;
+                    document.getElementById('bhfId').value = company.bhfId;
+                    document.getElementById('invcSdcId').value = company.invcSdcId;
+                    window.scrollTo(0, 0); // Scroll to top to see the form
+                }
+            } catch (error) {
+                console.error(`Error fetching company ${id}:`, error);
+            }
+        };
+
+        // --- Delete a Company ---
+        const deleteCompany = async (id) => {
+            if (confirm('Are you sure you want to delete this company?')) {
+                try {
+                    const response = await fetch(`${apiUrl}/companies/${id}`, {
+                        method: 'DELETE'
+                    });
+                    if (response.ok) {
+                        getCompanies(); // Refresh the list
+                    } else {
+                        alert('Failed to delete company.');
+                    }
+                } catch (error) {
+                    console.error('Error deleting company:', error);
+                }
+            }
+        };
+
+        // --- Handle Form Submission (Add/Update) ---
+        companyForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = companyIdField.value;
+            const companyData = {
+                companyName: document.getElementById('companyName').value,
+                apiUrl: document.getElementById('apiUrl').value,
+                tpin: document.getElementById('tpin').value,
+                bhfId: document.getElementById('bhfId').value,
+                invcSdcId: document.getElementById('invcSdcId').value,
+            };
+
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `${apiUrl}/companies/${id}` : `${apiUrl}/companies`;
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(companyData)
+                });
+
+                if (response.ok) {
+                    resetForm();
+                    getCompanies();
+                } else {
+                    const errorData = await response.json();
+                    alert(`Error: ${errorData.error}`);
+                }
+            } catch (error) {
+                console.error('Error saving company:', error);
+            }
+        });
+
+        // --- Reset Form ---
+        const resetForm = () => {
+            companyForm.reset();
+            companyIdField.value = '';
+        };
+
+        document.getElementById('newButton').addEventListener('click', resetForm);
+
+        // --- Initial Load ---
+        document.addEventListener('DOMContentLoaded', getCompanies);
+    </script>
+</body>
+</html>
